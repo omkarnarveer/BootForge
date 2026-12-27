@@ -220,17 +220,18 @@ pub fn evaluate_compat_matrix(
         notes.push("GPT does not boot legacy BIOS natively; switch to MBR for BIOS+UEFI.".into());
     }
 
-    // UEFI Class 3 natively boots FAT32 (NTFS needs firmware driver or third-party UEFI:NTFS)
+    // UEFI Class 3 natively boots FAT32; for >4GB ESD/WIM ISOs, NTFS extracts directly without slow ESD->WIM conversion!
     let uefi_loader_present = img.boot_uefi || img.efi_sig.present || img.os_id.starts_with("windows");
-    let uefi_ok = want_uefi && uefi_loader_present && is_fat32;
-    if want_uefi && is_ntfs {
-        notes.push("NTFS may fail on strict UEFI Class 3 PCs — click Universal (FAT32 auto-split) for best compatibility.".into());
+    let direct_ntfs_big = is_ntfs && img.has_large_wim_or_esd;
+    let uefi_ok = want_uefi && uefi_loader_present && (is_fat32 || direct_ntfs_big);
+    if want_uefi && is_ntfs && !img.has_large_wim_or_esd {
+        notes.push("ISO fits in FAT32 — use FAT32 for widest UEFI Class 3 compatibility.".into());
     }
     if is_fat32 && usb_size > 32 * 1024 * 1024 * 1024 {
         notes.push("USB > 32 GB exceeds Windows diskpart FAT32 format limit.".into());
     }
     if is_fat32 && img.has_large_wim_or_esd {
-        notes.push("Auto-splits install.wim/esd > 4 GB into FAT32-safe .swm chunks.".into());
+        notes.push("install.wim/esd > 4 GB requires slow DISM conversion/split on FAT32 — NTFS is much faster and smaller!".into());
     }
 
     let sig_ok = if img.efi_sig.present {
@@ -247,7 +248,7 @@ pub fn evaluate_compat_matrix(
         notes.push("Signed with MS PCA 2011 (some 2024-2026 PCs require Windows UEFI CA 2023 updates).".into());
     }
 
-    let level = if bios_ok && uefi_ok && secure_boot_ok {
+    let level = if bios_ok && uefi_ok && secure_boot_ok && !(is_fat32 && img.has_large_wim_or_esd) {
         0 // Green: True Universal!
     } else if !bios_ok && !uefi_ok {
         2 // Red: Incompatible combination!
@@ -255,10 +256,12 @@ pub fn evaluate_compat_matrix(
         1 // Amber: Partial or caveat
     };
 
-    let ca_tag = if !img.efi_sig.ca_hint.is_empty() && uefi_ok {
+    let ca_tag = if direct_ntfs_big && uefi_ok {
+        if !img.efi_sig.ca_hint.is_empty() { format!(" [{} • Direct NTFS]", img.efi_sig.ca_hint) } else { " [Direct NTFS]".into() }
+    } else if !img.efi_sig.ca_hint.is_empty() && uefi_ok {
         format!(" [{}]", img.efi_sig.ca_hint)
     } else if is_fat32 && img.has_large_wim_or_esd {
-        " [Auto-split .swm]".into()
+        " [Slow split — NTFS rec.]".into()
     } else if want_uefi && is_ntfs {
         " [Use FAT32]".into()
     } else {

@@ -234,78 +234,85 @@ where
     })?;
     on_log(format!("Extracted {} of OS files.", format_bytes(copied)));
 
-    // Split oversized WIM / ESD for FAT32 (extracts straight to temp on highest-free-space drive, zero mount!)
+    // Split oversized WIM / ESD for FAT32 ONLY when user explicitly chose FAT32!
+    // Uses /Compress:max (prevents 4.47 GB ESD ballooning to 6.63 GB!) + splits on fast local disk first,
+    // then copies .swm chunks to USB with a live MB/s progress bar so UI never appears stuck!
     let did_split_swm = split_wim || convert_split_esd;
-    if split_wim {
-        let work = pick_temp_work_dir(src_wim_sz.saturating_add(512 * 1024 * 1024));
-        let tmp_wim = work.join("tmp_src_install.wim");
-        on_log(format!("Extracting install.wim to temp {} for FAT32 split...", tmp_wim.display()));
-        let mut ex_done: u64 = 0;
-        arch.extract_file_to_path("sources/install.wim", &tmp_wim, &cancel, |n| {
-            ex_done += n;
-            on_progress(48.0 + 16.0 * (ex_done as f64 / src_wim_sz.max(1) as f64), format!("Staging install.wim ({}/{})", format_bytes(ex_done), format_bytes(src_wim_sz)));
-        })?;
-        let swm_dst = dst.join("sources\\install.swm");
-        let _ = fs::create_dir_all(dst.join("sources"));
-        on_log("Splitting install.wim > 4 GB into FAT32-safe install.swm chunks...".into());
-        let a1 = format!("/ImageFile:{}", tmp_wim.display());
-        let a2 = format!("/SWMFile:{}", swm_dst.display());
-        let rc = run_tool_streaming("dism.exe", &["/Split-Image", &a1, &a2, "/FileSize:3800"], &cancel, |ln| {
-            if let Some(pct) = parse_dism_pct(&ln) {
-                on_progress(64.0 + pct * 0.28, format!("Splitting install.wim — {:.1}%", pct));
-            } else { on_log(ln); }
-        });
-        let _ = fs::remove_file(&tmp_wim);
-        if rc? != 0 { return Err("DISM /Split-Image failed.".into()); }
-    } else if convert_split_esd {
-        let need = src_esd_sz.saturating_mul(2).saturating_add(1024 * 1024 * 1024);
+    if split_wim || convert_split_esd {
+        let src_rel = if split_wim { "sources/install.wim" } else { "sources/install.esd" };
+        let src_sz = if split_wim { src_wim_sz } else { src_esd_sz };
+        let need = src_sz.saturating_mul(3).saturating_add(1024 * 1024 * 1024);
         let work = pick_temp_work_dir(need);
-        let tmp_esd = work.join("tmp_src_install.esd");
+        let swm_dir = work.join("swm_out");
+        let _ = fs::remove_dir_all(&swm_dir);
+        let _ = fs::create_dir_all(&swm_dir);
+        let local_swm = swm_dir.join("install.swm");
+        let tmp_src = work.join(if split_wim { "tmp_src_install.wim" } else { "tmp_src_install.esd" });
         let tmp_wim = work.join("tmp_install.wim");
-        let _ = fs::remove_file(&tmp_esd);
+        let _ = fs::remove_file(&tmp_src);
         let _ = fs::remove_file(&tmp_wim);
-        on_log(format!("Extracting install.esd to temp {} (zero mount)...", tmp_esd.display()));
+
+        on_log(format!("Staging {} locally at {} (zero virtual mount)...", src_rel, tmp_src.display()));
         let mut ex_done: u64 = 0;
-        arch.extract_file_to_path("sources/install.esd", &tmp_esd, &cancel, |n| {
+        arch.extract_file_to_path(src_rel, &tmp_src, &cancel, |n| {
             ex_done += n;
-            on_progress(48.0 + 14.0 * (ex_done as f64 / src_esd_sz.max(1) as f64), format!("Staging install.esd ({}/{})", format_bytes(ex_done), format_bytes(src_esd_sz)));
+            on_progress(48.0 + 10.0 * (ex_done as f64 / src_sz.max(1) as f64), format!("Staging image ({}/{})", format_bytes(ex_done), format_bytes(src_sz)));
         })?;
-        let indexes = query_wim_indexes(&tmp_esd);
-        on_log(format!("Converting install.esd > 4 GB ({} index(es)) -> temporary WIM...", indexes.len()));
-        let s1 = format!("/SourceImageFile:{}", tmp_esd.display());
-        let d1 = format!("/DestinationImageFile:{}", tmp_wim.display());
-        for (pos, widx) in indexes.iter().enumerate() {
-            let idx_arg = format!("/SourceIndex:{}", widx);
-            on_log(format!("Exporting ESD index {} of {}...", widx, indexes.len()));
-            let rc1 = run_tool_streaming(
-                "dism.exe",
-                &["/Export-Image", &s1, &idx_arg, &d1, "/Compress:fast", "/CheckIntegrity"],
-                &cancel, |ln| {
-                    if let Some(pct) = parse_dism_pct(&ln) {
-                        let overall = 62.0 + ((pos as f64 + pct / 100.0) / indexes.len().max(1) as f64) * 18.0;
-                        on_progress(overall, format!("Exporting ESD ({}/{}) — {:.1}%", widx, indexes.len(), pct));
-                    } else { on_log(ln); }
-                },
-            );
-            if rc1.is_err() || rc1.as_ref().copied().unwrap_or(-1) != 0 {
-                let _ = fs::remove_file(&tmp_esd);
-                let _ = fs::remove_file(&tmp_wim);
-                return Err(format!("DISM /Export-Image failed for index {}.", widx));
+
+        let split_input = if convert_split_esd {
+            let indexes = query_wim_indexes(&tmp_src);
+            on_log(format!("Converting install.esd ({} index(es)) with /Compress:max (keeps size compact)...", indexes.len()));
+            let s1 = format!("/SourceImageFile:{}", tmp_src.display());
+            let d1 = format!("/DestinationImageFile:{}", tmp_wim.display());
+            for (pos, widx) in indexes.iter().enumerate() {
+                let idx_arg = format!("/SourceIndex:{}", widx);
+                let rc1 = run_tool_streaming(
+                    "dism.exe",
+                    &["/Export-Image", &s1, &idx_arg, &d1, "/Compress:max", "/CheckIntegrity"],
+                    &cancel, |ln| {
+                        if let Some(pct) = parse_dism_pct(&ln) {
+                            let overall = 58.0 + ((pos as f64 + pct / 100.0) / indexes.len().max(1) as f64) * 14.0;
+                            on_progress(overall, format!("Compressing ESD->WIM ({}/{}) — {:.1}%", widx, indexes.len(), pct));
+                        } else { on_log(ln); }
+                    },
+                );
+                if rc1.is_err() || rc1.as_ref().copied().unwrap_or(-1) != 0 {
+                    let _ = fs::remove_file(&tmp_src);
+                    let _ = fs::remove_file(&tmp_wim);
+                    let _ = fs::remove_dir_all(&swm_dir);
+                    return Err(format!("DISM /Export-Image failed for index {} (tip: select NTFS to extract install.esd directly!).", widx));
+                }
             }
-        }
-        let _ = fs::remove_file(&tmp_esd);
-        let swm_dst = dst.join("sources\\install.swm");
-        let _ = fs::create_dir_all(dst.join("sources"));
-        on_log("Splitting exported WIM into FAT32-safe install.swm chunks...".into());
-        let a1 = format!("/ImageFile:{}", tmp_wim.display());
-        let a2 = format!("/SWMFile:{}", swm_dst.display());
+            let _ = fs::remove_file(&tmp_src);
+            tmp_wim.clone()
+        } else {
+            tmp_src.clone()
+        };
+
+        // Split locally on fast SSD/HDD (seconds, never blocks slow USB I/O!)
+        on_log(format!("Splitting WIM locally into {} (3800 MB chunks)...", swm_dir.display()));
+        on_progress(73.0, "Splitting WIM locally on disk (fast)...".into());
+        let a1 = format!("/ImageFile:{}", split_input.display());
+        let a2 = format!("/SWMFile:{}", local_swm.display());
         let rc2 = run_tool_streaming("dism.exe", &["/Split-Image", &a1, &a2, "/FileSize:3800"], &cancel, |ln| {
             if let Some(pct) = parse_dism_pct(&ln) {
-                on_progress(80.0 + pct * 0.12, format!("Splitting install.swm — {:.1}%", pct));
+                on_progress(73.0 + pct * 0.05, format!("Splitting WIM locally — {:.1}%", pct));
             } else { on_log(ln); }
         });
-        let _ = fs::remove_file(&tmp_wim);
-        if rc2? != 0 { return Err("DISM /Split-Image failed.".into()); }
+        let _ = fs::remove_file(&split_input);
+        if rc2.is_err() || rc2.as_ref().copied().unwrap_or(-1) != 0 {
+            let _ = fs::remove_dir_all(&swm_dir);
+            return Err("DISM /Split-Image failed (tip: use NTFS to copy install.esd directly!).".into());
+        }
+
+        // Stream resulting install*.swm files to USB with live MB/s progress!
+        let _ = fs::create_dir_all(dst.join("sources"));
+        on_log("Copying split install*.swm chunks to USB...".into());
+        let c_res = fast_copy_tree(&swm_dir, &dst.join("sources"), cancel.clone(), &[], |p, m| {
+            on_progress(78.0 + p * 0.14, m);
+        });
+        let _ = fs::remove_dir_all(&swm_dir);
+        c_res?;
     }
 
     // Windows 7 x64 EFI fix: if target includes UEFI and EFI\BOOT\BOOTX64.EFI is missing, extract bootmgfw.efi from install.wim

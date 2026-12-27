@@ -289,18 +289,20 @@ impl AppState {
 
     fn apply_universal_preset(&mut self) {
         let usb_sz = self.selected_device().map(|d| d.size).unwrap_or(0);
-        if usb_sz > 32 * 1024 * 1024 * 1024 {
-            msg_box(self.hwnd, "Universal Preset", "Selected USB is larger than 32 GB (Windows diskpart FAT32 limit).\nSwitching to MBR + BIOS or UEFI + NTFS instead.", MB_ICONWARNING);
-            combo_set_idx(self.cmb_fs, 0);
+        let has_big_esd = self.cur_iso.as_ref().map(|i| i.has_large_wim_or_esd).unwrap_or(false);
+        if has_big_esd || usb_sz > 32 * 1024 * 1024 * 1024 {
+            // Direct NTFS extract avoids slow DISM ESD->WIM conversion (which balloons 4.47 GB ESD to 6.63 GB WIM!)
+            combo_set_idx(self.cmb_fs, 0); // NTFS
+            app_log::log("Applied Universal preset: MBR + BIOS or UEFI + NTFS (direct extract, no slow ESD->WIM conversion).");
         } else {
-            combo_set_idx(self.cmb_fs, 1); // FAT32 (auto-splits WIM/ESD > 4 GB!)
+            combo_set_idx(self.cmb_fs, 1); // FAT32 (native for <=4 GB images)
+            app_log::log("Applied Universal preset: MBR + BIOS or UEFI + FAT32 (Secure Boot native).");
         }
         combo_set_idx(self.cmb_scheme, 1); // MBR
         combo_set_idx(self.cmb_target, 2); // BIOS or UEFI
         set_checked(self.cb_bios_id, false);
         self.sync_mbr_bios_controls();
         self.update_compat_badge();
-        app_log::log("Applied Universal preset: MBR + BIOS or UEFI + FAT32 (Secure Boot native).");
     }
 
     fn apply_image_info(&mut self, info: ImageInfo) {
@@ -894,7 +896,7 @@ pub fn run_app(initial_iso: Option<String>) {
     st.tog_adv_fmt = create_ctrl(hwnd, hi, "STATIC", "^  Hide advanced format options", SS_LEFT | SS_NOTIFY, 0, 16, 474, 280, 19, ID_TOG_ADV_FMT, f_link);
     st.cb_quick = create_ctrl(hwnd, hi, "BUTTON", "Quick format", BS_AUTOCHECKBOX | WS_TABSTOP, 0, 16, 496, 200, 22, ID_CB_QUICK, f_norm);
     set_checked(st.cb_quick, true);
-    st.cb_clean_parts = create_ctrl(hwnd, hi, "BUTTON", "Clean all partitions & create new single partition (multi-part USB)", BS_AUTOCHECKBOX | WS_TABSTOP, 0, 16, 520, 426, 22, ID_CB_CLEAN_PARTS, f_norm);
+    st.cb_clean_parts = create_ctrl(hwnd, hi, "BUTTON", "Clean all partitions && create new single partition (multi-part USB)", BS_AUTOCHECKBOX | WS_TABSTOP, 0, 16, 520, 426, 22, ID_CB_CLEAN_PARTS, f_norm);
     set_checked(st.cb_clean_parts, true);
     st.cb_icon = create_ctrl(hwnd, hi, "BUTTON", "Create extended label and icon files", BS_AUTOCHECKBOX | WS_TABSTOP, 0, 16, 544, 250, 22, ID_CB_ICON, f_norm);
     set_checked(st.cb_icon, true);

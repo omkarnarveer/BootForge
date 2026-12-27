@@ -363,11 +363,11 @@ mod tests {
             has_aa64: false,
             has_shim: false,
         };
-        let u = boot_compat::evaluate_compat_matrix(Some(&img), "MBR", "BIOS_UEFI", "FAT32", 8 * 1024 * 1024 * 1024);
-        assert!(u.bios_ok && u.uefi_ok && u.secure_boot_ok && u.level == 0, "expected green Universal: {:?}", u);
+        let u = boot_compat::evaluate_compat_matrix(Some(&img), "MBR", "BIOS_UEFI", "NTFS", 8 * 1024 * 1024 * 1024);
+        assert!(u.bios_ok && u.uefi_ok && u.secure_boot_ok && u.level == 0, "expected green Universal Direct NTFS for >4GB ESD: {:?}", u);
 
-        let n = boot_compat::evaluate_compat_matrix(Some(&img), "GPT", "UEFI", "NTFS", 8 * 1024 * 1024 * 1024);
-        assert!(!n.uefi_ok && n.level == 2 || n.level == 1);
+        let f = boot_compat::evaluate_compat_matrix(Some(&img), "MBR", "BIOS_UEFI", "FAT32", 8 * 1024 * 1024 * 1024);
+        assert!(f.bios_ok && f.uefi_ok && f.level == 1, "expected amber warning for slow FAT32 ESD split: {:?}", f);
 
         let g = boot_compat::evaluate_compat_matrix(Some(&img), "GPT", "BIOS", "NTFS", 8 * 1024 * 1024 * 1024);
         assert!(!g.bios_ok && !g.uefi_ok && g.level == 2, "GPT + BIOS-only must be red: {:?}", g);
