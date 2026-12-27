@@ -1,0 +1,39 @@
+# Build artifacts & release binaries
+build/
+dist/
+rust_bootforge/target/
+**/BootForge.data/
+*.exe
+*.dll
+*.o
+*.a
+*.pdb
+*.obj
+*.lib
+*.old_*
+
+# Disk images & temporary staging files
+*.iso
+*.img
+*.dd
+*.raw
+*.dmg
+*.wim
+*.esd
+*.swm
+*.bfpt
+*.log
+tmp_*
+
+# Python cache / virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE & OS metadata
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

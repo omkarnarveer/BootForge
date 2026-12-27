@@ -1,0 +1,65 @@
+#include <windows.h>
+
+// Application Manifest (requireAdministrator + Common Controls v6 + PerMonitorV2 DPI)
+#ifndef BF_NO_MANIFEST
+1 24 "app.manifest"
+#endif
+
+// Main App Icon
+1 ICON "../../assets/app.ico"
+
+// Version Metadata
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEFLAGSMASK 0x3fL
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName", "BootForge"
+      VALUE "FileDescription", "BootForge — Bootable USB, ISO, CD/DVD & Partition Studio"
+      VALUE "FileVersion", "1.0.0.0"
+      VALUE "InternalName", "BootForge.exe"
+      VALUE "OriginalFilename", "BootForge.exe"
+      VALUE "ProductName", "BootForge"
+      VALUE "ProductVersion", "1.0.0.0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+
+// Embedded Multi-Resolution Official-Style OS Icons (RCDATA raw .ico bytes for zero-loss extraction & icon loading)
+201 RCDATA "../../assets/icons/windows11.ico"
+202 RCDATA "../../assets/icons/windows10.ico"
+203 RCDATA "../../assets/icons/windows8.ico"
+204 RCDATA "../../assets/icons/windows7.ico"
+205 RCDATA "../../assets/icons/windows_server.ico"
+206 RCDATA "../../assets/icons/windows_pe.ico"
+207 RCDATA "../../assets/icons/ubuntu.ico"
+208 RCDATA "../../assets/icons/fedora.ico"
+209 RCDATA "../../assets/icons/debian.ico"
+210 RCDATA "../../assets/icons/linuxmint.ico"
+211 RCDATA "../../assets/icons/arch.ico"
+212 RCDATA "../../assets/icons/kali.ico"
+213 RCDATA "../../assets/icons/manjaro.ico"
+214 RCDATA "../../assets/icons/opensuse.ico"
+215 RCDATA "../../assets/icons/popos.ico"
+216 RCDATA "../../assets/icons/rocky.ico"
+217 RCDATA "../../assets/icons/linux.ico"
+218 RCDATA "../../assets/icons/macos.ico"
+219 RCDATA "../../assets/icons/macos_sequoia.ico"
+220 RCDATA "../../assets/icons/chromeos.ico"
+221 RCDATA "../../assets/icons/freebsd.ico"
+222 RCDATA "../../assets/icons/proxmox.ico"
+223 RCDATA "../../assets/icons/freedos.ico"
+224 RCDATA "../../assets/icons/rescue.ico"
+225 RCDATA "../../assets/icons/android.ico"
+226 RCDATA "../../assets/icons/steamos.ico"
+227 RCDATA "../../assets/icons/bootforge.ico"

@@ -1,0 +1,12 @@
+[package]
+name = "bootforge"
+version = "1.0.0"
+edition = "2021"
+description = "BootForge — Native Rust + C++ + Win32 Bootable USB, ISO, CD/DVD & Partition Studio"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

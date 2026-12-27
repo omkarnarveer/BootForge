@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BootForge — Bootable Media &amp; Partition Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Compact Left Navigation Rail -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M13 4l-4 8h4l-1 8 5-9h-4l0-7z" fill="currentColor" stroke="none"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-name">BootForge</div>
+          <div class="brand-sub" id="brandSub">Media Studio</div>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="usb">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="6" width="10" height="14" rx="2"/><path d="M9 6V3h6v3M10 11h4"/></svg>
+          <span>USB Creator</span>
+        </button>
+        <button class="nav-item" data-view="optical">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.8"/></svg>
+          <span>CD / DVD Burner</span>
+        </button>
+        <button class="nav-item" data-view="builder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v5m0 0l-2-2m2 2l2-2"/></svg>
+          <span>ISO &amp; Clone</span>
+        </button>
+        <button class="nav-item" data-view="partition">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14M15 5v14M3 14h18"/></svg>
+          <span>Partition Doctor</span>
+        </button>
+        <button class="nav-item" data-view="icons">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><circle cx="17" cy="17" r="4"/></svg>
+          <span>OS Icon Studio</span>
+        </button>
+        <button class="nav-item" data-view="toolbox">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <span>Toolbox &amp; Links</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="shortcut-line"><kbd>Ctrl+Alt+F</kbd> USB HDDs</div>
+        <div class="shortcut-line"><kbd>Ctrl+L</kbd> Log &nbsp;<kbd>Alt+H</kbd> Hash</div>
+        <div class="ver-line" id="appVersionText">v2.0.0 • Native x64</div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-title" id="viewTitle">Bootable USB Creator</div>
+        <div class="topbar-actions">
+          <span class="pill pill-accent hidden" id="portableBadge">Portable</span>
+          <span class="pill pill-ok" id="engineBadge" title="64-bit C# native buffered I/O engine">x64 Engine</span>
+          <span class="pill pill-muted" id="imapiBadge">IMAPI2</span>
+          <button class="pill pill-warn hidden" id="elevateBtn" title="Relaunch as Administrator">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z"/></svg>
+            Admin
+          </button>
+          <span class="pill pill-ok hidden" id="adminBadge">Admin</span>
+          <button class="icon-btn" id="refreshDevicesBtn" title="Refresh drives">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          </button>
+          <button class="icon-btn" id="toggleLogBtn" title="Toggle Live Log (Ctrl+L)">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          </button>
+          <button class="icon-btn" id="themeBtn" title="Switch Dark / Light Theme">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="view-container">
+        <!-- ══════════ VIEW 1: USB CREATOR (FITS 100% INSIDE FRAME) ══════════ -->
+        <section class="view active" id="view-usb">
+          <div class="usb-grid">
+            <!-- Left Column -->
+            <div class="col-stack">
+              <div class="card">
+                <div class="card-header">
+                  <span>Drive &amp; Boot Source</span>
+                  <label class="inline-check compact-check"><input type="checkbox" id="showUsbHdd" /> USB HDDs</label>
+                </div>
+
+                <div class="field">
+                  <label>Target USB Device</label>
+                  <div class="input-action">
+                    <select id="usbDeviceSelect"><option value="">No removable USB detected</option></select>
+                    <button class="btn btn-secondary btn-sm" id="usbScanBtn">Refresh</button>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label>Boot Selection</label>
+                  <div class="input-action">
+                    <select id="usbBootSelection">
+                      <option value="iso">Disk or ISO image (Win / Linux / macOS / IMG)</option>
+                      <option value="freedos">FreeDOS (Legacy DOS starter)</option>
+                      <option value="none">Non-bootable (Data + OS Icon)</option>
+                    </select>
+                    <button class="btn btn-secondary btn-sm" id="usbBrowseIsoBtn">SELECT</button>
+                  </div>
+                </div>
+
+                <div class="dropzone" id="usbDropzone">
+                  <input type="text" id="usbImagePath" placeholder="Click SELECT to pick .iso, .img, .dd, .dmg, .gz, .xz, .zip..." readonly />
+                  <div class="chip-actions">
+                    <button class="chip-btn" id="usbHashBtn">Hash</button>
+                    <button class="chip-btn hidden" id="usbWueBtn">Win Customize (WUE)</button>
+                    <button class="chip-btn" id="usbAutoPresetBtn">Auto-Fit</button>
+                    <button class="chip-btn" id="usbExtractIconBtn">Scan ISO Icon</button>
+                  </div>
+                  <div id="usbImageBadges" class="badge-row"></div>
+                </div>
+
+                <div class="seg-row-3">
+                  <div class="field">
+                    <label>Write Mode</label>
+                    <div class="seg" data-target="usbWriteMode">
+                      <button type="button" class="seg-btn active" data-val="ISO">ISO</button>
+                      <button type="button" class="seg-btn" data-val="DD">DD Raw</button>
+                    </div>
+                    <input type="hidden" id="usbWriteMode" value="ISO" />
+                  </div>
+                  <div class="field">
+                    <label>Partition</label>
+                    <div class="seg" data-target="usbScheme">
+                      <button type="button" class="seg-btn active" data-val="GPT">GPT</button>
+                      <button type="button" class="seg-btn" data-val="MBR">MBR</button>
+                    </div>
+                    <input type="hidden" id="usbScheme" value="GPT" />
+                  </div>
+                  <div class="field">
+                    <label>Firmware</label>
+                    <div class="seg" data-target="usbTargetSys">
+                      <button type="button" class="seg-btn active" data-val="UEFI">UEFI</button>
+                      <button type="button" class="seg-btn" data-val="BIOS_UEFI">Both</button>
+                      <button type="button" class="seg-btn" data-val="BIOS">BIOS</button>
+                    </div>
+                    <input type="hidden" id="usbTargetSys" value="UEFI" />
+                  </div>
+                </div>
+
+                <div class="form-row-2 hidden" id="usbWinOptsRow">
+                  <div class="field">
+                    <label>Image Option</label>
+                    <select id="usbImageOption">
+                      <option value="standard">Standard Installation</option>
+                      <option value="wtg">Windows To Go (Portable)</option>
+                    </select>
+                  </div>
+                  <div class="field hidden" id="usbWimEditionWrap">
+                    <label>Windows Edition</label>
+                    <div class="input-action">
+                      <select id="usbWimEdition"><option value="1">Index 1</option></select>
+                      <button class="btn btn-secondary btn-xs" id="loadEditionsBtn">Load</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label class="label-split">
+                    <span>Linux Persistent Partition (ext2)</span>
+                    <strong id="persistValLabel">Off (0 MB)</strong>
+                  </label>
+                  <input type="range" id="usbPersistSlider" min="0" max="16384" step="256" value="0" />
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header"><span>Format &amp; Advanced Options</span></div>
+                <div class="form-row-3">
+                  <div class="field">
+                    <label>Volume Label</label>
+                    <input type="text" id="usbLabel" value="BOOTFORGE" maxlength="32" />
+                  </div>
+                  <div class="field">
+                    <label>File System</label>
+                    <select id="usbFs">
+                      <option value="NTFS">NTFS</option>
+                      <option value="FAT32">FAT32</option>
+                      <option value="EXFAT">exFAT</option>
+                      <option value="UDF">UDF</option>
+                      <option value="REFS">ReFS</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Cluster Size</label>
+                    <select id="usbCluster">
+                      <option value="0">Default</option>
+                      <option value="4096">4 KB</option>
+                      <option value="8192">8 KB</option>
+                      <option value="16384">16 KB</option>
+                      <option value="32768">32 KB</option>
+                      <option value="65536">64 KB</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="check-grid">
+                  <label class="inline-check"><input type="checkbox" id="usbQuickFormat" checked /> Quick format</label>
+                  <label class="inline-check"><input type="checkbox" id="usbCreateIcon" checked /> OS icon &amp; autorun.inf</label>
+                  <label class="inline-check"><input type="checkbox" id="usbDualEfi" /> Dual UEFI:NTFS partition</label>
+                  <label class="inline-check"><input type="checkbox" id="usbRegIcon" /> Local DriveIcons key</label>
+                  <label class="inline-check"><input type="checkbox" id="usbVerifyAfter" checked /> Verify SHA-256 (DD)</label>
+                  <label class="inline-check">
+                    <input type="checkbox" id="usbBadBlocks" /> Bad-block
+                    <select id="usbBadPasses" class="mini-select">
+                      <option value="1">1p</option><option value="2">2p</option><option value="3">3p</option><option value="4">4p</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column -->
+            <div class="col-stack">
+              <div class="card">
+                <div class="card-header">
+                  <span>Drive Icon Preview</span>
+                  <button class="link-btn" id="quickChangeIconBtn">Open Studio &rarr;</button>
+                </div>
+                <div class="explorer-preview">
+                  <div class="ep-title">This PC &rsaquo; Devices and drives</div>
+                  <div class="ep-tile">
+                    <img id="usbPreviewIcon" src="../assets/icons/windows11.png" alt="OS icon" class="ep-icon" />
+                    <div class="ep-meta">
+                      <div class="ep-name"><span id="usbPreviewLabel">BOOTFORGE</span> (<span id="usbPreviewLetter">E:</span>)</div>
+                      <div class="ep-bar"><div class="ep-bar-fill"></div></div>
+                      <div class="ep-sub" id="usbPreviewSub">Built-in OS Icon &bull; autorun.inf</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="field" style="margin-top:9px;">
+                  <label class="label-split">
+                    <span>Icon Source</span>
+                    <span class="iso-ico-flag hidden" id="isoIconFoundBadge">&#10004; Official icon found in ISO</span>
+                  </label>
+                  <div class="seg" id="iconSourceSeg">
+                    <button type="button" class="seg-btn" data-src="iso" id="srcBtnIso" disabled>ISO Original</button>
+                    <button type="button" class="seg-btn active" data-src="library" id="srcBtnLib">OS Library</button>
+                    <button type="button" class="seg-btn" data-src="custom" id="srcBtnCust">Custom</button>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <div class="input-action">
+                    <select id="usbOsIconSelect"></select>
+                    <button class="btn btn-secondary btn-sm" id="usbCustomIconBtn">File...</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header"><span>Partition Map</span></div>
+                <div class="part-bar" id="usbPartBar"><div class="part-seg" style="width:100%;background:#2563eb;">BOOTFORGE (GPT &bull; NTFS)</div></div>
+                <div class="part-legend" id="usbPartLegend"></div>
+              </div>
+
+              <div class="card action-card">
+                <div class="progress-top">
+                  <span id="jobStageText" class="stage-clip">Ready</span>
+                  <span id="jobPercentText" class="mono-num">0%</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" id="jobProgressFill"></div></div>
+                <div class="progress-meta">
+                  <span id="jobSpeedText" class="mono-num">High-speed x64 pipeline</span>
+                  <span id="jobTimerText" class="mono-num">00:00 &bull; ETA --:--</span>
+                </div>
+                <div class="btn-row" style="margin-top:9px;">
+                  <button class="btn btn-secondary" id="usbPlanBtn">Plan</button>
+                  <button class="btn btn-primary grow" id="usbStartBtn">START</button>
+                  <button class="btn btn-danger hidden" id="globalCancelBtn">CANCEL</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════ VIEW 2: OPTICAL CD / DVD BURNER ══════════ -->
+        <section class="view" id="view-optical">
+          <div class="usb-grid">
+            <div class="card col-stack-sm">
+              <div class="card-header"><span>Burn Bootable CD / DVD / Blu-ray (IMAPI2)</span></div>
+              <div class="field">
+                <label>Optical Burner Drive</label>
+                <div class="input-action">
+                  <select id="optDriveSelect"><option value="">No optical recorder detected</option></select>
+                  <button class="btn btn-secondary btn-sm" id="optEjectBtn">Eject</button>
+                </div>
+                <div class="helper-text" id="optMediaStatus">Insert blank or RW disc (CD, DVD, or BD).</div>
+              </div>
+              <div class="field">
+                <label>Source Type</label>
+                <select id="optSourceKind">
+                  <option value="iso">ISO Image &rarr; Optical Disc</option>
+                  <option value="folder">Folder &rarr; Bootable CD/DVD (with OS Icon)</option>
+                  <option value="usb">USB Drive &rarr; Bootable CD/DVD</option>
+                </select>
+              </div>
+              <div class="field" id="optSrcIsoWrap">
+                <label>ISO Image File</label>
+                <div class="input-action">
+                  <input type="text" id="optIsoPath" placeholder="Select .iso image..." readonly />
+                  <button class="btn btn-secondary btn-sm" id="optBrowseIsoBtn">Browse</button>
+                </div>
+              </div>
+              <div class="field hidden" id="optSrcFolderWrap">
+                <label>Source Folder / USB Root</label>
+                <div class="input-action">
+                  <input type="text" id="optFolderPath" placeholder="Select folder..." readonly />
+                  <button class="btn btn-secondary btn-sm" id="optBrowseFolderBtn">Browse</button>
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="field"><label>Disc Label</label><input type="text" id="optLabel" value="BOOTFORGE" maxlength="16" /></div>
+                <div class="field"><label>Write Speed</label><select id="optSpeed"><option value="0">Auto / Optimal</option></select></div>
+              </div>
+              <div class="field"><label>OS Icon (for Folder/USB burns)</label><select id="optOsIconSelect"></select></div>
+              <div class="check-grid">
+                <label class="inline-check"><input type="checkbox" id="optVerify" checked /> Verify sectors</label>
+                <label class="inline-check"><input type="checkbox" id="optFinalize" checked /> Finalize disc</label>
+                <label class="inline-check"><input type="checkbox" id="optEjectAfter" checked /> Eject after burn</label>
+                <label class="inline-check"><input type="checkbox" id="optCreateIcon" checked /> Inject OS icon</label>
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-primary grow" id="optBurnBtn">BURN DISC</button>
+                <button class="btn btn-secondary" id="optEraseQuickBtn">Quick Erase</button>
+                <button class="btn btn-danger" id="optEraseFullBtn">Full Erase</button>
+              </div>
+            </div>
+
+            <div class="card col-stack-sm">
+              <div class="card-header"><span>Disc Explorer Preview</span></div>
+              <div class="explorer-preview">
+                <div class="ep-title">This PC &rsaquo; Optical Drives</div>
+                <div class="ep-tile">
+                  <img id="optPreviewIcon" src="../assets/icons/windows11.png" alt="Disc icon" class="ep-icon" />
+                  <div class="ep-meta">
+                    <div class="ep-name">DVD RW &mdash; <span id="optPreviewLabel">BOOTFORGE</span></div>
+                    <div class="ep-bar"><div class="ep-bar-fill" style="width:68%"></div></div>
+                    <div class="ep-sub">El Torito &bull; ISO 9660 + Joliet + UDF 1.02</div>
+                  </div>
+                </div>
+              </div>
+              <div class="info-box">
+                <strong>Native IMAPI2 Live-Progress Engine</strong><br/>
+                Uses Windows IMAPI2 + <code>DDiscFormat2DataEvents</code> COM sink for real-time laser calibration, burning percentage, finalization, and sector-by-sector read-back verification. Folder burns auto-detect BIOS/UEFI El Torito boot images and inject your selected or ISO-extracted OS icon.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════ VIEW 3: ISO BUILDER & CLONE (VICE VERSA) ══════════ -->
+        <section class="view" id="view-builder">
+          <div class="usb-grid">
+            <div class="card col-stack-sm">
+              <div class="card-header"><span>Folder &rarr; Bootable ISO Image</span></div>
+              <div class="field">
+                <label>Source Folder</label>
+                <div class="input-action">
+                  <input type="text" id="bldSrcFolder" placeholder="Select OS / files folder..." readonly />
+                  <button class="btn btn-secondary btn-sm" id="bldBrowseFolderBtn">Browse</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Output ISO File</label>
+                <div class="input-action">
+                  <input type="text" id="bldOutIso" placeholder="Where to save .iso..." readonly />
+                  <button class="btn btn-secondary btn-sm" id="bldBrowseOutBtn">Save As</button>
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="field"><label>Volume Label</label><input type="text" id="bldLabel" value="BOOTFORGE" maxlength="16" /></div>
+                <div class="field">
+                  <label>Filesystem</label>
+                  <select id="bldFsMode">
+                    <option value="hybrid">Hybrid (ISO9660+Joliet+UDF)</option>
+                    <option value="iso9660">ISO 9660 Only</option>
+                    <option value="joliet">ISO 9660 + Joliet</option>
+                    <option value="udf">UDF 1.02 Only</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="field"><label>BIOS Boot Image (Auto)</label><input type="text" id="bldBootBios" placeholder="boot/etfsboot.com" /></div>
+                <div class="field"><label>UEFI Boot Image (Auto)</label><input type="text" id="bldBootUefi" placeholder="efi/microsoft/boot/efisys.bin" /></div>
+              </div>
+              <div class="field"><label>Official OS Icon</label><select id="bldOsIconSelect"></select></div>
+              <label class="inline-check"><input type="checkbox" id="bldCreateIcon" checked /> Inject bootforge_os.ico &amp; autorun.inf (non-destructive staging)</label>
+              <button class="btn btn-primary" id="bldCreateIsoBtn">CREATE BOOTABLE ISO</button>
+            </div>
+
+            <div class="col-stack">
+              <div class="card col-stack-sm">
+                <div class="card-header"><span>USB &rarr; Bootable ISO / Raw IMG</span></div>
+                <div class="field"><label>Source USB Drive</label><select id="u2iDriveSelect"><option value="">No USB detected</option></select></div>
+                <div class="form-row-2">
+                  <div class="field">
+                    <label>Mode</label>
+                    <select id="u2iMode">
+                      <option value="ISO">Bootable ISO (w/ Icon)</option>
+                      <option value="DD">Raw DD (.img / .gz)</option>
+                    </select>
+                  </div>
+                  <div class="field"><label>OS Icon</label><select id="u2iOsIconSelect"></select></div>
+                </div>
+                <div class="field">
+                  <label>Output File</label>
+                  <div class="input-action">
+                    <input type="text" id="u2iOutPath" placeholder="Save .iso or .img..." readonly />
+                    <button class="btn btn-secondary btn-sm" id="u2iBrowseOutBtn">Save As</button>
+                  </div>
+                </div>
+                <label class="inline-check"><input type="checkbox" id="u2iCompress" /> Gzip compress raw clone (.img.gz)</label>
+                <button class="btn btn-primary" id="u2iStartBtn">CAPTURE USB</button>
+              </div>
+
+              <div class="card col-stack-sm">
+                <div class="card-header"><span>CD / DVD &rarr; ISO or Bootable USB</span></div>
+                <div class="field"><label>Source Optical Drive</label><select id="d2xDriveSelect"><option value="">No optical drive</option></select></div>
+                <div class="field">
+                  <label>Output ISO File</label>
+                  <div class="input-action">
+                    <input type="text" id="d2iOutPath" placeholder="Save .iso..." readonly />
+                    <button class="btn btn-secondary btn-sm" id="d2iBrowseOutBtn">Save As</button>
+                  </div>
+                </div>
+                <label class="inline-check"><input type="checkbox" id="d2iRemaster" /> Remaster with custom OS icon</label>
+                <div class="btn-row">
+                  <button class="btn btn-primary grow" id="d2iStartBtn">RIP &rarr; ISO</button>
+                  <button class="btn btn-secondary grow" id="d2uStartBtn">CLONE &rarr; USB</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════ VIEW 4: DISK & PARTITION DOCTOR (NEW!) ══════════ -->
+        <section class="view" id="view-partition">
+          <div class="card col-stack-sm" style="height:100%;">
+            <div class="card-header">
+              <span>Disk &amp; Partition Table Doctor (Pendrive &bull; SSD &bull; HDD)</span>
+              <div class="btn-row">
+                <button class="btn btn-secondary btn-xs" id="pdRefreshBtn">Refresh Disks</button>
+                <button class="btn btn-primary btn-xs" id="pdInspectBtn">Inspect Table</button>
+              </div>
+            </div>
+
+            <div class="form-row-pd">
+              <div class="field">
+                <label>Select Physical Drive (All USB / SSD / HDD)</label>
+                <select id="pdDiskSelect"><option value="">Loading drives...</option></select>
+              </div>
+              <div class="smart-strip" id="pdSmartStrip">
+                <span class="pill pill-muted">Health: --</span>
+                <span class="pill pill-muted">Temp: --</span>
+                <span class="pill pill-muted">Wear: --</span>
+              </div>
+            </div>
+
+            <!-- Visual Disk Partition Map -->
+            <div class="part-bar tall-bar" id="pdPartBar"><div class="part-seg" style="width:100%;background:var(--bg-input);color:var(--text-muted);">Select a disk and click Inspect Table</div></div>
+
+            <!-- Raw Integrity Badges (MBR / Primary GPT / Backup GPT CRC32) -->
+            <div class="pd-meta-row" id="pdMetaRow">
+              <div class="mini-stat"><span class="ms-k">Scheme</span><span class="ms-v" id="pdScheme">--</span></div>
+              <div class="mini-stat"><span class="ms-k">MBR 0x55AA</span><span class="ms-v" id="pdMbrSig">--</span></div>
+              <div class="mini-stat"><span class="ms-k">Primary GPT</span><span class="ms-v" id="pdPriGpt">--</span></div>
+              <div class="mini-stat"><span class="ms-k">Backup GPT</span><span class="ms-v" id="pdBakGpt">--</span></div>
+              <div class="mini-stat"><span class="ms-k">Sector Size</span><span class="ms-v" id="pdSecSize">--</span></div>
+            </div>
+
+            <div id="pdIssuesBox" class="info-box compact-box">Click <strong>Inspect Table</strong> to read raw MBR/GPT sectors and validate CRC32 checksums (requires Admin for raw disk read).</div>
+
+            <!-- Scrollable Partition Entries Table -->
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>#</th><th>Name / Label</th><th>Scheme</th><th>Type / GUID</th><th>Start–End LBA</th><th>Size</th><th>4K Align</th></tr>
+                </thead>
+                <tbody id="pdTableBody"><tr><td colspan="7" class="muted-cell">No partition data loaded yet.</td></tr></tbody>
+              </table>
+            </div>
+
+            <!-- Repair & Recovery Toolbar -->
+            <div class="pd-actions">
+              <button class="btn btn-secondary btn-xs" id="pdScanLostBtn">Scan Lost Partitions</button>
+              <button class="btn btn-secondary btn-xs" id="pdBackupBtn">Backup Table (.bfpt)</button>
+              <button class="btn btn-secondary btn-xs" id="pdRestoreBtn">Restore (.bfpt)</button>
+              <button class="btn btn-secondary btn-xs" id="pdChkdskScanBtn">chkdsk Scan</button>
+              <button class="btn btn-warn btn-xs" id="pdChkdskFixBtn">chkdsk Repair (/f)</button>
+              <button class="btn btn-danger btn-xs hidden" id="pdFixPrimaryGptBtn">Restore Primary GPT</button>
+              <button class="btn btn-danger btn-xs hidden" id="pdFixBackupGptBtn">Sync Backup GPT</button>
+              <button class="btn btn-danger btn-xs hidden" id="pdFixMbrSigBtn">Fix MBR 0x55AA</button>
+            </div>
+            <div id="pdLostResults" class="hash-box hidden"></div>
+          </div>
+        </section>
+
+        <!-- ══════════ VIEW 5: OS ICON STUDIO ══════════ -->
+        <section class="view" id="view-icons">
+          <div class="card col-stack-sm">
+            <div class="card-header">
+              <span>OS Icon Studio (27 Multi-Res Icons &bull; ISO Extractor &bull; Change Icon Anytime)</span>
+              <div class="btn-row">
+                <button class="btn btn-secondary btn-xs" id="studioExtractIsoBtn">Extract From ISO/USB</button>
+                <button class="btn btn-secondary btn-xs" id="studioImportBtn">Import PNG/ICO/EXE</button>
+                <button class="btn btn-primary btn-xs" id="studioApplyBtn">Apply to Drive / Folder</button>
+              </div>
+            </div>
+            <div class="form-row-3">
+              <div class="field">
+                <label>Target USB Root or Folder (Non-Destructive)</label>
+                <div class="input-action">
+                  <input type="text" id="studioTargetPath" placeholder="e.g. E:\ or folder..." />
+                  <button class="btn btn-secondary btn-xs" id="studioBrowseTargetBtn">Browse</button>
+                </div>
+              </div>
+              <div class="field"><label>Drive / Disc Label</label><input type="text" id="studioLabel" value="Windows 11" /></div>
+              <div class="field">
+                <label>Filter Family</label>
+                <select id="studioFilterFamily">
+                  <option value="ALL">All Families</option>
+                  <option value="Windows">Windows</option>
+                  <option value="Linux">Linux</option>
+                  <option value="macOS">macOS</option>
+                  <option value="Other">Other OS</option>
+                  <option value="Utility">Utilities</option>
+                </select>
+              </div>
+            </div>
+            <div class="btn-row" style="gap:16px;">
+              <label class="inline-check"><input type="checkbox" id="studioHideFiles" checked /> Hide autorun.inf &amp; .ico</label>
+              <label class="inline-check"><input type="checkbox" id="studioRegIcon" /> Register local Windows DriveIcons key (instant refresh)</label>
+            </div>
+            <div class="icon-gallery" id="iconGallery"></div>
+            <div class="form-row-2">
+              <div>
+                <div class="mini-label">Generated autorun.inf</div>
+                <pre id="autorunPreview" class="code-box"></pre>
+              </div>
+              <div>
+                <div class="mini-label">Windows Explorer Preview</div>
+                <div class="explorer-preview">
+                  <div class="ep-tile">
+                    <img id="studioPreviewIcon" src="../assets/icons/windows11.png" alt="Preview" class="ep-icon" />
+                    <div class="ep-meta">
+                      <div class="ep-name"><span id="studioPreviewLabel">Windows 11</span> (E:)</div>
+                      <div class="ep-bar"><div class="ep-bar-fill" style="width:45%"></div></div>
+                      <div class="ep-sub">256&bull;128&bull;64&bull;48&bull;32&bull;16 px Multi-Res ICO</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══════════ VIEW 6: TOOLBOX & OFFICIAL OS LINKS ══════════ -->
+        <section class="view" id="view-toolbox">
+          <div class="usb-grid">
+            <div class="col-stack">
+              <div class="card col-stack-sm">
+                <div class="card-header"><span>High-Speed Parallel Checksum Verifier</span></div>
+                <div class="input-action">
+                  <input type="text" id="hashFilePath" placeholder="Select ISO / IMG file..." readonly />
+                  <button class="btn btn-secondary btn-sm" id="hashBrowseBtn">Browse</button>
+                </div>
+                <input type="text" id="hashExpected" placeholder="Expected MD5, SHA-1, SHA-256, or SHA-512 (optional)" />
+                <button class="btn btn-primary" id="hashRunBtn">COMPUTE &amp; VERIFY (x64 Parallel)</button>
+                <div id="hashResults" class="hash-box hidden"></div>
+              </div>
+
+              <div class="card col-stack-sm">
+                <div class="card-header"><span>USB Surface Scan &amp; Secure Wipe</span></div>
+                <div class="field"><label>Target USB Drive</label><select id="toolUsbSelect"><option value="">No USB detected</option></select></div>
+                <div class="form-row-2">
+                  <div class="field">
+                    <label>Bad-Block Passes</label>
+                    <select id="toolBadPasses">
+                      <option value="1">1 Pass (Fast)</option><option value="2">2 Passes</option><option value="3">3 Passes</option><option value="4">4 Passes</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Rebuild FS</label>
+                    <select id="toolWipeFs"><option value="EXFAT">exFAT</option><option value="NTFS">NTFS</option><option value="FAT32">FAT32</option></select>
+                  </div>
+                </div>
+                <label class="inline-check"><input type="checkbox" id="toolDestructiveScan" /> Destructive pattern test (0xAA/0x55/0xFF/0x00)</label>
+                <label class="inline-check"><input type="checkbox" id="toolFullZero" /> Full zero-fill entire drive</label>
+                <div class="btn-row">
+                  <button class="btn btn-secondary grow" id="toolBadScanBtn">Scan Bad Blocks</button>
+                  <button class="btn btn-danger grow" id="toolWipeBtn">Secure Wipe</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><span>Official OS Downloads (Vendor Pages)</span></div>
+              <div class="os-links-list" id="osLinksList"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Collapsible Live Operation Log -->
+      <div class="log-drawer hidden" id="logDrawer">
+        <div class="log-header">
+          <span>Live Operation Log</span>
+          <div class="btn-row">
+            <button class="chip-btn" id="copyLogBtn">Copy</button>
+            <button class="chip-btn" id="saveLogBtn">Save .log</button>
+            <button class="chip-btn" id="clearLogBtn">Clear</button>
+            <button class="chip-btn" id="closeLogBtn">Close</button>
+          </div>
+        </div>
+        <pre class="log-body" id="logBody"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- WUE Modal -->
+  <div class="modal-backdrop hidden" id="wueModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Windows User Experience (Rufus-style Customization)</h3>
+        <button class="icon-btn" data-close-modal="wueModal">&times;</button>
+      </div>
+      <div class="modal-body col-stack-sm">
+        <label class="inline-check"><input type="checkbox" id="wueBypassHw" checked /> Bypass 4GB+ RAM, Secure Boot &amp; TPM 2.0 checks</label>
+        <label class="inline-check"><input type="checkbox" id="wueBypassNro" checked /> Bypass online Microsoft account requirement (BypassNRO)</label>
+        <label class="inline-check"><input type="checkbox" id="wueCreateLocal" /> Create local Administrator account:</label>
+        <input type="text" id="wueLocalUser" value="Admin" placeholder="Local username" style="margin-left:22px; width:240px;" />
+        <label class="inline-check"><input type="checkbox" id="wueRegional" /> Match this PC's locale &amp; timezone</label>
+        <label class="inline-check"><input type="checkbox" id="wueTelemetry" checked /> Disable data collection &amp; privacy questions</label>
+        <label class="inline-check"><input type="checkbox" id="wueBitlocker" checked /> Disable automatic BitLocker device encryption</label>
+        <label class="inline-check"><input type="checkbox" id="wueEula" checked /> Skip EULA &amp; wireless setup prompts</label>
+        <button class="btn btn-secondary btn-sm" id="wuePreviewXmlBtn" style="align-self:flex-start;">Preview autounattend.xml</button>
+        <pre id="wueXmlPreview" class="code-box hidden" style="max-height:170px;"></pre>
+      </div>
+      <div class="modal-footer"><button class="btn btn-primary" data-close-modal="wueModal">Save Options</button></div>
+    </div>
+  </div>
+
+  <!-- Confirm / Plan Modal -->
+  <div class="modal-backdrop hidden" id="confirmModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="confirmTitle">Execution Plan &amp; Safety Check</h3>
+        <button class="icon-btn" data-close-modal="confirmModal">&times;</button>
+      </div>
+      <div class="modal-body col-stack-sm">
+        <div id="confirmWarnings" class="warn-box hidden"></div>
+        <ol id="confirmSteps" class="plan-list"></ol>
+        <label class="inline-check hidden" id="confirmCheckWrap">
+          <input type="checkbox" id="confirmAckCheck" /> I understand this will permanently modify/erase the selected target drive.
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-close-modal="confirmModal">Cancel</button>
+        <button class="btn btn-danger hidden" id="confirmProceedBtn">PROCEED</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="app.js"></script>
+</body>
+</html>

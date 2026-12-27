@@ -1,0 +1,272 @@
+[
+  {
+    "id": "windows11",
+    "name": "Windows 11",
+    "family": "Windows",
+    "label": "WIN11_BOOT",
+    "accent": "#0078D4",
+    "secondary": "#4CC2FF",
+    "description": "Official-style Windows 11 4-pane glass emblem",
+    "download_url": "https://www.microsoft.com/software-download/windows11"
+  },
+  {
+    "id": "windows10",
+    "name": "Windows 10",
+    "family": "Windows",
+    "label": "WIN10_BOOT",
+    "accent": "#00A4EF",
+    "secondary": "#0078D4",
+    "description": "Perspective cyan 4-pane Windows 10 emblem",
+    "download_url": "https://www.microsoft.com/software-download/windows10"
+  },
+  {
+    "id": "windows8",
+    "name": "Windows 8 / 8.1",
+    "family": "Windows",
+    "label": "WIN81_BOOT",
+    "accent": "#00B294",
+    "secondary": "#008272",
+    "description": "Teal Metro Windows 8 emblem",
+    "download_url": "https://www.microsoft.com/software-download/"
+  },
+  {
+    "id": "windows7",
+    "name": "Windows 7",
+    "family": "Windows",
+    "label": "WIN7_BOOT",
+    "accent": "#F25022",
+    "secondary": "#00A4EF",
+    "description": "Classic 4-color Windows 7 flag emblem",
+    "download_url": "https://www.microsoft.com/software-download/"
+  },
+  {
+    "id": "windows_server",
+    "name": "Windows Server",
+    "family": "Windows",
+    "label": "WIN_SERVER",
+    "accent": "#106EBE",
+    "secondary": "#2B88D8",
+    "description": "Enterprise Windows Server badge",
+    "download_url": "https://www.microsoft.com/evalcenter/"
+  },
+  {
+    "id": "windows_pe",
+    "name": "Windows PE / Recovery",
+    "family": "Windows",
+    "label": "WINPE_REC",
+    "accent": "#5C2D91",
+    "secondary": "#8764B8",
+    "description": "Windows Preinstallation / Repair Environment",
+    "download_url": "https://learn.microsoft.com/windows-hardware/manufacture/desktop/winpe-intro"
+  },
+  {
+    "id": "ubuntu",
+    "name": "Ubuntu Linux",
+    "family": "Linux",
+    "label": "UBUNTU",
+    "accent": "#E95420",
+    "secondary": "#77216F",
+    "description": "Ubuntu circle-of-friends emblem",
+    "download_url": "https://ubuntu.com/download/desktop"
+  },
+  {
+    "id": "fedora",
+    "name": "Fedora Linux",
+    "family": "Linux",
+    "label": "FEDORA",
+    "accent": "#3C6EB4",
+    "secondary": "#51A2DA",
+    "description": "Fedora blue infinity-f emblem",
+    "download_url": "https://fedoraproject.org/workstation/download"
+  },
+  {
+    "id": "debian",
+    "name": "Debian GNU/Linux",
+    "family": "Linux",
+    "label": "DEBIAN",
+    "accent": "#D70A53",
+    "secondary": "#A80030",
+    "description": "Debian crimson swirl emblem",
+    "download_url": "https://www.debian.org/distrib/"
+  },
+  {
+    "id": "linuxmint",
+    "name": "Linux Mint",
+    "family": "Linux",
+    "label": "LINUX_MINT",
+    "accent": "#69B53F",
+    "secondary": "#87CF3E",
+    "description": "Linux Mint emerald leaf badge",
+    "download_url": "https://linuxmint.com/download.php"
+  },
+  {
+    "id": "arch",
+    "name": "Arch Linux",
+    "family": "Linux",
+    "label": "ARCH_LINUX",
+    "accent": "#1793D1",
+    "secondary": "#33AADD",
+    "description": "Arch Linux cyan peak emblem",
+    "download_url": "https://archlinux.org/download/"
+  },
+  {
+    "id": "kali",
+    "name": "Kali Linux",
+    "family": "Linux",
+    "label": "KALI_LINUX",
+    "accent": "#367BF0",
+    "secondary": "#1A1F2B",
+    "description": "Kali Linux security crest emblem",
+    "download_url": "https://www.kali.org/get-kali/"
+  },
+  {
+    "id": "manjaro",
+    "name": "Manjaro Linux",
+    "family": "Linux",
+    "label": "MANJARO",
+    "accent": "#35BF5C",
+    "secondary": "#16A085",
+    "description": "Manjaro green geometric bars",
+    "download_url": "https://manjaro.org/download/"
+  },
+  {
+    "id": "opensuse",
+    "name": "openSUSE",
+    "family": "Linux",
+    "label": "OPENSUSE",
+    "accent": "#73BA25",
+    "secondary": "#173F4F",
+    "description": "openSUSE chameleon badge",
+    "download_url": "https://get.opensuse.org/"
+  },
+  {
+    "id": "popos",
+    "name": "Pop!_OS",
+    "family": "Linux",
+    "label": "POP_OS",
+    "accent": "#48B9C7",
+    "secondary": "#FAA41A",
+    "description": "Pop!_OS teal & amber emblem",
+    "download_url": "https://pop.system76.com/"
+  },
+  {
+    "id": "rocky",
+    "name": "Rocky / CentOS / RHEL",
+    "family": "Linux",
+    "label": "ROCKY_LINUX",
+    "accent": "#10B981",
+    "secondary": "#065F46",
+    "description": "Enterprise Linux green mountain badge",
+    "download_url": "https://rockylinux.org/download"
+  },
+  {
+    "id": "linux",
+    "name": "Linux (Generic)",
+    "family": "Linux",
+    "label": "LINUX_LIVE",
+    "accent": "#FCC624",
+    "secondary": "#2D3748",
+    "description": "Generic penguin-style Linux badge",
+    "download_url": "https://www.kernel.org/"
+  },
+  {
+    "id": "macos",
+    "name": "macOS",
+    "family": "macOS",
+    "label": "MACOS_INST",
+    "accent": "#E5E7EB",
+    "secondary": "#64748B",
+    "description": "macOS metallic Finder / installer squircle",
+    "download_url": "https://support.apple.com/102662"
+  },
+  {
+    "id": "macos_sequoia",
+    "name": "macOS Recovery",
+    "family": "macOS",
+    "label": "MAC_RECOV",
+    "accent": "#3B82F6",
+    "secondary": "#A855F7",
+    "description": "macOS Recovery vibrant gradient squircle",
+    "download_url": "https://support.apple.com/102662"
+  },
+  {
+    "id": "chromeos",
+    "name": "ChromeOS Flex",
+    "family": "Other",
+    "label": "CHROMEOS",
+    "accent": "#4285F4",
+    "secondary": "#34A853",
+    "description": "ChromeOS Flex tri-color ring emblem",
+    "download_url": "https://chromeenterprise.google/os/chromeosflex/"
+  },
+  {
+    "id": "freebsd",
+    "name": "FreeBSD / pfSense",
+    "family": "Other",
+    "label": "FREEBSD",
+    "accent": "#AB2B28",
+    "secondary": "#DC2626",
+    "description": "BSD crimson orb emblem",
+    "download_url": "https://www.freebsd.org/where/"
+  },
+  {
+    "id": "proxmox",
+    "name": "Proxmox VE",
+    "family": "Other",
+    "label": "PROXMOX_VE",
+    "accent": "#E57000",
+    "secondary": "#374151",
+    "description": "Proxmox virtualization X emblem",
+    "download_url": "https://www.proxmox.com/en/downloads"
+  },
+  {
+    "id": "freedos",
+    "name": "FreeDOS / MS-DOS",
+    "family": "Utility",
+    "label": "FREEDOS",
+    "accent": "#1E3A8A",
+    "secondary": "#60A5FA",
+    "description": "Retro FreeDOS terminal badge",
+    "download_url": "https://www.freedos.org/download/"
+  },
+  {
+    "id": "rescue",
+    "name": "Rescue / GParted / Clonezilla",
+    "family": "Utility",
+    "label": "RESCUE_DISK",
+    "accent": "#F59E0B",
+    "secondary": "#1F2937",
+    "description": "System rescue & disk utility shield",
+    "download_url": "https://gparted.org/download.php"
+  },
+  {
+    "id": "android",
+    "name": "Android-x86 / Bliss OS",
+    "family": "Other",
+    "label": "ANDROID_X86",
+    "accent": "#3DDC84",
+    "secondary": "#073042",
+    "description": "Android bot emblem",
+    "download_url": "https://www.android-x86.org/"
+  },
+  {
+    "id": "steamos",
+    "name": "SteamOS / Gaming",
+    "family": "Other",
+    "label": "STEAMOS",
+    "accent": "#1B2838",
+    "secondary": "#66C0F4",
+    "description": "SteamOS gaming recovery badge",
+    "download_url": "https://store.steampowered.com/steamos"
+  },
+  {
+    "id": "bootforge",
+    "name": "BootForge Default",
+    "family": "Utility",
+    "label": "BOOTFORGE",
+    "accent": "#0EA5E9",
+    "secondary": "#6366F1",
+    "description": "BootForge anvil-disc emblem",
+    "download_url": ""
+  }
+]
