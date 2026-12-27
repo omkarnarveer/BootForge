@@ -97,6 +97,8 @@ extern "system" {
     pub fn AttachConsole(dwProcessId: DWORD) -> BOOL;
     pub fn AllocConsole() -> BOOL;
     pub fn GetVolumeInformationW(lpRootPathName: *const u16, lpVolumeNameBuffer: *mut u16, nVolumeNameSize: DWORD, lpVolumeSerialNumber: *mut DWORD, lpMaximumComponentLength: *mut DWORD, lpFileSystemFlags: *mut DWORD, lpFileSystemNameBuffer: *mut u16, nFileSystemNameSize: DWORD) -> BOOL;
+    pub fn GetDiskFreeSpaceExW(lpDirectoryName: *const u16, lpFreeBytesAvailableToCaller: *mut u64, lpTotalNumberOfBytes: *mut u64, lpTotalNumberOfFreeBytes: *mut u64) -> BOOL;
+    pub fn GetDriveTypeW(lpRootPathName: *const u16) -> UINT;
 }
 
 #[link(name = "comdlg32")]
@@ -184,6 +186,46 @@ pub fn portable_data_dir() -> PathBuf {
     let fallback = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".into())).join("BootForge");
     let _ = std::fs::create_dir_all(&fallback);
     fallback
+}
+
+pub fn get_free_disk_bytes(dir_or_root: &str) -> u64 {
+    let w = to_wide(dir_or_root);
+    let mut avail: u64 = 0;
+    let mut total: u64 = 0;
+    let mut free: u64 = 0;
+    if unsafe { GetDiskFreeSpaceExW(w.as_ptr(), &mut avail, &mut total, &mut free) != 0 } {
+        avail
+    } else {
+        0
+    }
+}
+
+// Pick a temp work directory on a fixed drive with enough free space (avoids filling C:\ during ESD->WIM split!)
+pub fn pick_temp_work_dir(needed_bytes: u64) -> PathBuf {
+    let local = portable_data_dir();
+    if needed_bytes == 0 || get_free_disk_bytes(&local.to_string_lossy()) >= needed_bytes {
+        return local;
+    }
+    let mut best_path: Option<PathBuf> = None;
+    let mut best_free: u64 = 0;
+    for c in b'C'..=b'Z' {
+        let root = format!("{}:\\", c as char);
+        let wr = to_wide(&root);
+        // DRIVE_FIXED == 3
+        if unsafe { GetDriveTypeW(wr.as_ptr()) } == 3 {
+            let avail = get_free_disk_bytes(&root);
+            if avail > best_free {
+                best_free = avail;
+                best_path = Some(PathBuf::from(root).join("BootForge.tmp"));
+            }
+        }
+    }
+    if let Some(p) = best_path {
+        if best_free >= needed_bytes && std::fs::create_dir_all(&p).is_ok() {
+            return p;
+        }
+    }
+    local
 }
 
 pub fn format_bytes(bytes: u64) -> String {

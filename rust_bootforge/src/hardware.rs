@@ -140,31 +140,6 @@ fn ps_quote(s: &str) -> String {
     s.replace('\'', "''")
 }
 
-pub fn mount_iso(iso_path: &str) -> Option<String> {
-    let q = ps_quote(iso_path);
-    let script = format!(
-        "$ErrorActionPreference='Stop'; \
-         $img = Get-DiskImage -ImagePath '{q}' -ErrorAction SilentlyContinue; \
-         if (-not $img -or -not $img.Attached) {{ $img = Mount-DiskImage -ImagePath '{q}' -Access ReadOnly -PassThru }}; \
-         $dl = ''; \
-         for ($i=0; $i -lt 15; $i++) {{ \
-             $v = Get-DiskImage -ImagePath '{q}' | Get-Volume -ErrorAction SilentlyContinue | Where-Object {{ $_.DriveLetter }}; \
-             if ($v) {{ $dl = ([string]$v[0].DriveLetter) + ':\\'; break }}; \
-             Start-Sleep -Milliseconds 200 \
-         }}; \
-         Write-Output $dl",
-    );
-    let (rc, out) = run_powershell(&script).ok()?;
-    if rc != 0 { return None; }
-    let root = out.lines().rev().find(|l| !l.trim().is_empty())?.trim().to_string();
-    if root.len() >= 2 && root.as_bytes()[1] == b':' { Some(root) } else { None }
-}
-
-pub fn dismount_iso(iso_path: &str) {
-    let q = ps_quote(iso_path);
-    let _ = run_powershell(&format!("Dismount-DiskImage -ImagePath '{}' -ErrorAction SilentlyContinue | Out-Null", q));
-}
-
 pub fn decompress_if_needed<F>(src_path: &str, mut on_progress: F) -> Result<(String, Option<PathBuf>), String>
 where
     F: FnMut(f64, String),

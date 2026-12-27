@@ -7,14 +7,15 @@
 use crate::boot_compat::verify_bootable_usb;
 use crate::ext2_builder::create_ext2_image;
 use crate::hardware::{
-    dd_write, decompress_if_needed, dismount_iso, fast_copy_tree, format_and_partition,
-    mount_iso, run_tool_streaming, scan_bad_blocks, secure_wipe, write_mbr_bios_id,
+    dd_write, decompress_if_needed, fast_copy_tree, format_and_partition,
+    run_tool_streaming, scan_bad_blocks, secure_wipe, write_mbr_bios_id,
 };
 use crate::icons::{apply_icon_to_directory, apply_registry_drive_icon};
 use crate::imapi_ffi;
 use crate::iso_inspector::inspect_folder;
 use crate::models::{StorageDevice, WueOptions};
-use crate::win32::{format_bytes, portable_data_dir, sanitize_label, set_volume_label};
+use crate::udf_reader::IsoArchive;
+use crate::win32::{format_bytes, pick_temp_work_dir, portable_data_dir, sanitize_label, set_volume_label};
 use crate::wue::generate_autounattend_xml;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -136,23 +137,25 @@ where
         return Ok(format!("FreeDOS volume prepared on {}.", main_root));
     }
 
-    // Mode 4: ISO Image Mode (Windows 11/10/tiny11, Linux, Utilities, WTG)
+    // Mode 4: ISO Image Mode — ZERO virtual DVD drive mounting! Reads UDF 1.02 / ISO 9660 directly in pure Rust!
     if cfg.image_path.trim().is_empty() || !Path::new(&cfg.image_path).is_file() {
         return Err("No valid ISO image selected.".into());
     }
-    on_progress(12.0, "Mounting source ISO (read-only)...".into());
-    let iso_root = mount_iso(&cfg.image_path).ok_or_else(|| "Windows failed to mount the source ISO image.".to_string())?;
-    on_log(format!("Mounted ISO at {}", iso_root));
-
-    let res = run_iso_pipeline(cfg, Path::new(&iso_root), &main_root, &efi_root, &persist_root, cancel, &mut on_progress, &mut on_log);
-    dismount_iso(&cfg.image_path);
-    on_log("Source ISO dismounted.".into());
-    res
+    on_progress(10.0, "Opening ISO directly (no virtual drive mount)...".into());
+    let mut arch = IsoArchive::open(&cfg.image_path)?;
+    on_log(format!(
+        "Opened '{}' directly ({}, {} entries, label='{}') — no virtual DVD drive mounted.",
+        cfg.image_path,
+        if arch.is_udf { "UDF 1.02" } else { "ISO 9660" },
+        arch.entries.len(),
+        arch.volume_id
+    ));
+    run_iso_pipeline(cfg, &mut arch, &main_root, &efi_root, &persist_root, cancel, &mut on_progress, &mut on_log)
 }
 
 fn run_iso_pipeline<F, L>(
     cfg: &UsbJobConfig,
-    src_root: &Path,
+    arch: &mut IsoArchive,
     main_root: &str,
     efi_root: &str,
     _persist_root: &str,
@@ -166,22 +169,34 @@ where
 {
     let dst = Path::new(main_root);
 
-    // Windows To Go (apply WIM/ESD directly to USB!)
+    // Windows To Go (extract WIM/ESD to temp on largest fixed drive -> DISM /Apply-Image -> delete temp!)
     if cfg.image_option == "WTG" {
-        let wim = ["sources\\install.wim", "sources\\install.esd"]
-            .iter()
-            .map(|r| src_root.join(r))
-            .find(|p| p.is_file())
+        let wim_entry = arch.find("sources/install.wim").or_else(|| arch.find("sources/install.esd")).cloned()
             .ok_or_else(|| "Windows To Go requires sources\\install.wim or sources\\install.esd.".to_string())?;
-        on_log(format!("Applying Windows To Go from {} to {}...", wim.display(), main_root));
-        let img_arg = format!("/ImageFile:{}", wim.display());
+        let work = pick_temp_work_dir(wim_entry.size.saturating_add(512 * 1024 * 1024));
+        let tmp_img = work.join(if wim_entry.path_lower.ends_with(".esd") { "tmp_wtg.esd" } else { "tmp_wtg.wim" });
+        on_log(format!("Extracting {} directly from ISO to temp {}...", wim_entry.rel_path, tmp_img.display()));
+        let mut done: u64 = 0;
+        let tot = wim_entry.size.max(1);
+        arch.extract_file_to_path(&wim_entry.path_lower, &tmp_img, &cancel, |n| {
+            done += n;
+            on_progress(12.0 + 30.0 * (done as f64 / tot as f64), format!("Extracting image ({}/{})", format_bytes(done), format_bytes(tot)));
+        })?;
+        on_log(format!("Applying Windows To Go to {}...", main_root));
+        let img_arg = format!("/ImageFile:{}", tmp_img.display());
         let dir_arg = format!("/ApplyDir:{}", main_root.trim_end_matches('\\'));
         let rc = run_tool_streaming(
             "dism.exe",
             &["/Apply-Image", &img_arg, "/Index:1", &dir_arg],
             &cancel,
-            |ln| { on_progress(55.0, ln.clone()); on_log(ln); },
-        )?;
+            |ln| {
+                if let Some(pct) = parse_dism_pct(&ln) {
+                    on_progress(42.0 + pct * 0.48, format!("Applying Windows To Go — {:.1}%", pct));
+                } else { on_log(ln); }
+            },
+        );
+        let _ = fs::remove_file(&tmp_img);
+        let rc = rc?;
         if rc != 0 { return Err(format!("DISM /Apply-Image failed (exit code {}).", rc)); }
         let boot_target = if !efi_root.is_empty() { efi_root } else { main_root };
         let win_dir = format!("{}Windows", main_root);
@@ -199,48 +214,65 @@ where
 
     // Check if install.wim / install.esd > 4 GB on FAT32
     let fat32 = cfg.fs_type.eq_ignore_ascii_case("FAT32");
-    let wim_path = src_root.join("sources\\install.wim");
-    let esd_path = src_root.join("sources\\install.esd");
-    let src_wim_sz = fs::metadata(&wim_path).map(|m| m.len()).unwrap_or(0);
-    let src_esd_sz = fs::metadata(&esd_path).map(|m| m.len()).unwrap_or(0);
+    let src_wim_sz = arch.find("sources/install.wim").map(|e| e.size).unwrap_or(0);
+    let src_esd_sz = arch.find("sources/install.esd").map(|e| e.size).unwrap_or(0);
     let split_wim = fat32 && src_wim_sz >= 4u64 * 1024 * 1024 * 1024 - 1024;
     let convert_split_esd = fat32 && src_esd_sz >= 4u64 * 1024 * 1024 * 1024 - 1024;
 
     let mut skip_list = Vec::<&str>::new();
     if split_wim { skip_list.push("sources/install.wim"); }
     if convert_split_esd { skip_list.push("sources/install.esd"); }
-    let existing_unattend = src_root.join("autounattend.xml").is_file();
+    let existing_unattend = arch.find("autounattend.xml").is_some();
     if existing_unattend && cfg.wue.any_enabled() && cfg.wue.replace_existing_unattend {
         skip_list.push("autounattend.xml");
     }
 
-    on_log(format!("Copying OS tree from {} to {}...", src_root.display(), main_root));
-    let copy_span = if split_wim || convert_split_esd { 45.0 } else { 78.0 };
-    let copied = fast_copy_tree(src_root, dst, cancel.clone(), &skip_list, |p, m| {
+    on_log(format!("Extracting OS tree directly from ISO to {} (zero virtual mount)...", main_root));
+    let copy_span = if split_wim || convert_split_esd { 36.0 } else { 78.0 };
+    let copied = arch.extract_all_to_dir(dst, &skip_list, &cancel, |p, m| {
         on_progress(12.0 + p * (copy_span / 100.0), m);
     })?;
-    on_log(format!("Copied {} of OS files.", format_bytes(copied)));
+    on_log(format!("Extracted {} of OS files.", format_bytes(copied)));
 
-    // Split oversized WIM / ESD for FAT32 (supports ALL Windows editions/indexes!)
+    // Split oversized WIM / ESD for FAT32 (extracts straight to temp on highest-free-space drive, zero mount!)
     let did_split_swm = split_wim || convert_split_esd;
     if split_wim {
+        let work = pick_temp_work_dir(src_wim_sz.saturating_add(512 * 1024 * 1024));
+        let tmp_wim = work.join("tmp_src_install.wim");
+        on_log(format!("Extracting install.wim to temp {} for FAT32 split...", tmp_wim.display()));
+        let mut ex_done: u64 = 0;
+        arch.extract_file_to_path("sources/install.wim", &tmp_wim, &cancel, |n| {
+            ex_done += n;
+            on_progress(48.0 + 16.0 * (ex_done as f64 / src_wim_sz.max(1) as f64), format!("Staging install.wim ({}/{})", format_bytes(ex_done), format_bytes(src_wim_sz)));
+        })?;
         let swm_dst = dst.join("sources\\install.swm");
         let _ = fs::create_dir_all(dst.join("sources"));
         on_log("Splitting install.wim > 4 GB into FAT32-safe install.swm chunks...".into());
-        let a1 = format!("/ImageFile:{}", wim_path.display());
+        let a1 = format!("/ImageFile:{}", tmp_wim.display());
         let a2 = format!("/SWMFile:{}", swm_dst.display());
         let rc = run_tool_streaming("dism.exe", &["/Split-Image", &a1, &a2, "/FileSize:3800"], &cancel, |ln| {
             if let Some(pct) = parse_dism_pct(&ln) {
-                on_progress(58.0 + pct * 0.34, format!("Splitting install.wim — {:.1}%", pct));
+                on_progress(64.0 + pct * 0.28, format!("Splitting install.wim — {:.1}%", pct));
             } else { on_log(ln); }
-        })?;
-        if rc != 0 { return Err(format!("DISM /Split-Image failed (exit code {}).", rc)); }
-    } else if convert_split_esd {
-        let tmp_wim = portable_data_dir().join("tmp_install.wim");
+        });
         let _ = fs::remove_file(&tmp_wim);
-        let indexes = query_wim_indexes(&esd_path);
+        if rc? != 0 { return Err("DISM /Split-Image failed.".into()); }
+    } else if convert_split_esd {
+        let need = src_esd_sz.saturating_mul(2).saturating_add(1024 * 1024 * 1024);
+        let work = pick_temp_work_dir(need);
+        let tmp_esd = work.join("tmp_src_install.esd");
+        let tmp_wim = work.join("tmp_install.wim");
+        let _ = fs::remove_file(&tmp_esd);
+        let _ = fs::remove_file(&tmp_wim);
+        on_log(format!("Extracting install.esd to temp {} (zero mount)...", tmp_esd.display()));
+        let mut ex_done: u64 = 0;
+        arch.extract_file_to_path("sources/install.esd", &tmp_esd, &cancel, |n| {
+            ex_done += n;
+            on_progress(48.0 + 14.0 * (ex_done as f64 / src_esd_sz.max(1) as f64), format!("Staging install.esd ({}/{})", format_bytes(ex_done), format_bytes(src_esd_sz)));
+        })?;
+        let indexes = query_wim_indexes(&tmp_esd);
         on_log(format!("Converting install.esd > 4 GB ({} index(es)) -> temporary WIM...", indexes.len()));
-        let s1 = format!("/SourceImageFile:{}", esd_path.display());
+        let s1 = format!("/SourceImageFile:{}", tmp_esd.display());
         let d1 = format!("/DestinationImageFile:{}", tmp_wim.display());
         for (pos, widx) in indexes.iter().enumerate() {
             let idx_arg = format!("/SourceIndex:{}", widx);
@@ -250,16 +282,18 @@ where
                 &["/Export-Image", &s1, &idx_arg, &d1, "/Compress:fast", "/CheckIntegrity"],
                 &cancel, |ln| {
                     if let Some(pct) = parse_dism_pct(&ln) {
-                        let overall = 58.0 + ((pos as f64 + pct / 100.0) / indexes.len().max(1) as f64) * 20.0;
+                        let overall = 62.0 + ((pos as f64 + pct / 100.0) / indexes.len().max(1) as f64) * 18.0;
                         on_progress(overall, format!("Exporting ESD ({}/{}) — {:.1}%", widx, indexes.len(), pct));
                     } else { on_log(ln); }
                 },
-            )?;
-            if rc1 != 0 {
+            );
+            if rc1.is_err() || rc1.as_ref().copied().unwrap_or(-1) != 0 {
+                let _ = fs::remove_file(&tmp_esd);
                 let _ = fs::remove_file(&tmp_wim);
-                return Err(format!("DISM /Export-Image failed for index {} (exit code {}).", widx, rc1));
+                return Err(format!("DISM /Export-Image failed for index {}.", widx));
             }
         }
+        let _ = fs::remove_file(&tmp_esd);
         let swm_dst = dst.join("sources\\install.swm");
         let _ = fs::create_dir_all(dst.join("sources"));
         on_log("Splitting exported WIM into FAT32-safe install.swm chunks...".into());
@@ -267,56 +301,32 @@ where
         let a2 = format!("/SWMFile:{}", swm_dst.display());
         let rc2 = run_tool_streaming("dism.exe", &["/Split-Image", &a1, &a2, "/FileSize:3800"], &cancel, |ln| {
             if let Some(pct) = parse_dism_pct(&ln) {
-                on_progress(78.0 + pct * 0.14, format!("Splitting install.swm — {:.1}%", pct));
+                on_progress(80.0 + pct * 0.12, format!("Splitting install.swm — {:.1}%", pct));
             } else { on_log(ln); }
-        })?;
+        });
         let _ = fs::remove_file(&tmp_wim);
-        if rc2 != 0 { return Err(format!("DISM /Split-Image failed (exit code {}).", rc2)); }
+        if rc2? != 0 { return Err("DISM /Split-Image failed.".into()); }
     }
 
     // Windows 7 x64 EFI fix: if target includes UEFI and EFI\BOOT\BOOTX64.EFI is missing, extract bootmgfw.efi from install.wim
     if cfg.os_id.starts_with("windows") && cfg.target != "BIOS" && !dst.join("EFI\\BOOT\\BOOTX64.EFI").is_file() {
-        let cand_wim = if wim_path.is_file() { Some(wim_path.as_path()) } else { None };
-        if let Some(cw) = cand_wim {
-            ensure_uefi_bootx64_from_wim(cw, dst, &cancel, on_log);
+        let usb_wim = dst.join("sources\\install.wim");
+        if usb_wim.is_file() {
+            ensure_uefi_bootx64_from_wim(&usb_wim, dst, &cancel, on_log);
         }
     }
 
-    // Dual UEFI:NTFS helper FAT32 partition population
+    // Dual UEFI:NTFS helper FAT32 partition population (optional backend path)
     if cfg.dual_uefi_ntfs && !efi_root.is_empty() {
-        on_progress(88.0, "Populating FAT32 UEFI:NTFS boot partition...".into());
+        on_progress(92.0, "Populating FAT32 UEFI:NTFS boot partition...".into());
         let ep = Path::new(efi_root);
-        for dname in ["efi", "boot"] {
-            let s = src_root.join(dname);
-            if s.is_dir() {
-                if let Err(e) = fast_copy_tree(&s, &ep.join(dname), cancel.clone(), &[], |_, _| {}) {
-                    on_log(format!("Warning copying {} to EFI_BOOT: {}", dname, e));
-                }
-            }
-        }
-        for fname in ["bootmgr", "bootmgr.efi"] {
-            let s = src_root.join(fname);
-            if s.is_file() {
-                let d = ep.join(fname);
-                if fs::copy(&s, &d).is_ok() {
-                    crate::win32::set_hidden_readonly(&d.to_string_lossy(), false);
-                }
-            }
-        }
-        let bw = src_root.join("sources\\boot.wim");
-        if bw.is_file() {
-            let sz = fs::metadata(&bw).map(|m| m.len()).unwrap_or(0);
-            if sz > 0 && sz < 900 * 1024 * 1024 {
-                let _ = fs::create_dir_all(ep.join("sources"));
-                let bw_dst = ep.join("sources\\boot.wim");
-                match fs::copy(&bw, &bw_dst) {
-                    Ok(_) => {
-                        crate::win32::set_hidden_readonly(&bw_dst.to_string_lossy(), false);
-                        on_log(format!("Copied sources\\boot.wim ({}) onto FAT32 EFI_BOOT partition.", format_bytes(sz)));
-                    }
-                    Err(e) => on_log(format!("Warning: Could not copy boot.wim to EFI_BOOT: {}", e)),
-                }
-            }
+        let efi_items: Vec<String> = arch.entries.iter()
+            .filter(|e| !e.is_dir && (e.path_lower.starts_with("efi/") || e.path_lower.starts_with("boot/") || e.path_lower == "bootmgr" || e.path_lower == "bootmgr.efi" || e.path_lower == "sources/boot.wim"))
+            .map(|e| e.rel_path.clone())
+            .collect();
+        for rel in efi_items {
+            let target = ep.join(rel.replace('/', "\\"));
+            let _ = arch.extract_file_to_path(&rel, &target, &cancel, |_| {});
         }
     }
 

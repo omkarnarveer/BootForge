@@ -342,6 +342,80 @@ pub fn parse_autorun_icon_ref(text: &str) -> Option<String> {
     amd64_ref.or(gen_ref)
 }
 
+pub fn extract_official_icon_from_archive(arch: &mut crate::udf_reader::IsoArchive) -> ExtractedIcon {
+    let out_dir = portable_data_dir().join("iso_icons");
+    let _ = fs::create_dir_all(&out_dir);
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+    let out_ico = out_dir.join(format!("iso_{}.ico", stamp));
+    let tmp_dir = out_dir.join(format!("tmp_{}", stamp));
+    let _ = fs::create_dir_all(&tmp_dir);
+    let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+
+    let try_entry = |arch: &mut crate::udf_reader::IsoArchive, rel: &str, label: String| -> Option<ExtractedIcon> {
+        let entry = arch.find(rel)?.clone();
+        let ext = Path::new(&entry.rel_path).extension().and_then(|s| s.to_str()).unwrap_or("bin");
+        let tmp_file = tmp_dir.join(format!("cand.{}", ext));
+        let res = if arch.extract_file_to_path(&entry.path_lower, &tmp_file, &cancel, |_| {}).is_ok()
+            && convert_any_to_ico(&tmp_file, &out_ico)
+        {
+            Some(ExtractedIcon { found: true, ico_path: out_ico.to_string_lossy().to_string(), source_label: label })
+        } else {
+            None
+        };
+        let _ = fs::remove_file(&tmp_file);
+        res
+    };
+
+    // 1. autorun.inf ([AutoRun.Amd64] > [AutoRun]) straight from memory (zero mount!)
+    if let Ok(raw) = arch.read_file_bytes("autorun.inf", 65536) {
+        let txt = String::from_utf8_lossy(&raw);
+        if let Some(rel) = parse_autorun_icon_ref(&txt) {
+            let fname = Path::new(&rel).file_name().unwrap_or_default().to_string_lossy().to_string();
+            if let Some(hit) = try_entry(arch, &rel, format!("autorun.inf -> {}", fname)) {
+                let _ = fs::remove_dir_all(&tmp_dir);
+                return hit;
+            }
+        }
+    }
+
+    // 2. macOS .VolumeIcon.icns
+    for name in [".VolumeIcon.icns", "VolumeIcon.icns"] {
+        if let Some(hit) = try_entry(arch, name, format!("macOS {}", name)) {
+            let _ = fs::remove_dir_all(&tmp_dir);
+            return hit;
+        }
+    }
+
+    // 3. Direct .ico / .icns files inside standard folders
+    let ico_cands: Vec<String> = arch.entries.iter()
+        .filter(|e| !e.is_dir)
+        .filter(|e| {
+            let pl = &e.path_lower;
+            pl.ends_with(".ico") || pl.ends_with(".icns")
+        })
+        .map(|e| e.rel_path.clone())
+        .take(12)
+        .collect();
+    for rel in ico_cands {
+        let fname = Path::new(&rel).file_name().unwrap_or_default().to_string_lossy().to_string();
+        if let Some(hit) = try_entry(arch, &rel, format!("Embedded {}", fname)) {
+            let _ = fs::remove_dir_all(&tmp_dir);
+            return hit;
+        }
+    }
+
+    // 4. PE setup executables
+    for rel in ["setup.exe", "sources/setup.exe", "sources/SetupPrep.exe", "autorun.exe", "install.exe"] {
+        let fname = Path::new(rel).file_name().unwrap_or_default().to_string_lossy().to_string();
+        if let Some(hit) = try_entry(arch, rel, format!("Extracted from {}", fname)) {
+            let _ = fs::remove_dir_all(&tmp_dir);
+            return hit;
+        }
+    }
+    let _ = fs::remove_dir_all(&tmp_dir);
+    ExtractedIcon::default()
+}
+
 pub fn extract_official_icon_from_folder(folder: &Path) -> ExtractedIcon {
     let out_dir = portable_data_dir().join("iso_icons");
     let _ = fs::create_dir_all(&out_dir);

@@ -10,6 +10,7 @@ mod iso_inspector;
 mod models;
 mod orchestrator;
 mod partition_doctor;
+mod udf_reader;
 mod ui_dialogs;
 mod ui_main;
 mod win32;
@@ -376,9 +377,14 @@ mod tests {
     fn test_real_tiny11_efi_signature_detected() {
         let iso = r"C:\Users\Omkar\Downloads\tiny11 26h2 beta 1.iso";
         if !std::path::Path::new(iso).is_file() { return; }
+        let arch = udf_reader::IsoArchive::open(iso).expect("zero-mount UDF open failed");
+        assert!(arch.is_udf, "tiny11 must parse directly as UDF 1.02 with zero virtual mount!");
+        assert!(arch.entries.len() > 500, "expected >500 UDF entries, got {}", arch.entries.len());
+        assert!(arch.find("autorun.inf").is_some());
+        assert!(arch.find("sources/install.esd").is_some());
         let info = iso_inspector::inspect_image_file(iso, false).expect("tiny11 inspect failed");
         assert!(info.efi_sig.present && info.efi_sig.has_x64, "BOOTX64.EFI should be present in tiny11 ISO");
-        println!("TINY11_SIG valid={} signer='{}' ca='{}'", info.efi_sig.signed_valid, info.efi_sig.signer, info.efi_sig.ca_hint);
+        println!("ZERO_MOUNT_UDF entries={} vol='{}' sig={} ca='{}'", arch.entries.len(), arch.volume_id, info.efi_sig.signed_valid, info.efi_sig.ca_hint);
     }
 
     #[test]

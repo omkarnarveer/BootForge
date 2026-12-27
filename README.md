@@ -50,7 +50,8 @@
 | `src/hardware.rs` | Safety interlocks, DD pipeline, `fast_copy_tree`, bad blocks, MBR BIOS ID, VDS-free fallback |
 | `src/orchestrator.rs` | End-to-end USB/ISO pipeline, multi-index ESD/WIM splitting, Win7 EFI fix |
 | `src/icons.rs` | 27 embedded icons, ISO icon extraction, multi-res `.ico` converter, `DriveIcons` |
-| `src/iso_inspector.rs` | ISO 9660 / El Torito / Hybrid MBR / GPT / DMG + UDF 1.02 mount inspector |
+| `src/udf_reader.rs` | Zero-mount pure-Rust ECMA-167 / OSTA UDF 1.02 + ISO 9660 / Joliet direct reader (no virtual DVD drive!) |
+| `src/iso_inspector.rs` | ISO 9660 / El Torito / Hybrid MBR / GPT / DMG + direct UDF 1.02 inspector |
 | `src/crypto_hash.rs` | Parallel CNG (`bcrypt.dll`) MD5 / SHA-1 / SHA-256 / SHA-512 |
 | `src/ext2_builder.rs` | Pure-Rust `ext2` builder for Linux live persistence |
 | `src/wue.rs` | Rufus-compatible `autounattend.xml` generator |

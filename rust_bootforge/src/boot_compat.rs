@@ -127,6 +127,33 @@ pub fn check_authenticode_file(efi_path: &Path) -> (bool, String, String) {
     (status.eq_ignore_ascii_case("Valid"), short_signer, ca_hint)
 }
 
+pub fn inspect_efi_signature_from_archive(arch: &mut crate::udf_reader::IsoArchive) -> EfiSigInfo {
+    let mut info = EfiSigInfo::default();
+    let x64 = arch.find("efi/boot/bootx64.efi").map(|e| e.path_lower.clone());
+    let shim = arch.find("efi/boot/shimx64.efi").map(|e| e.path_lower.clone());
+    let ia32 = arch.find("efi/boot/bootia32.efi").map(|e| e.path_lower.clone());
+    let aa64 = arch.find("efi/boot/bootaa64.efi").map(|e| e.path_lower.clone());
+
+    info.has_x64 = x64.is_some();
+    info.has_shim = shim.is_some();
+    info.has_ia32 = ia32.is_some();
+    info.has_aa64 = aa64.is_some();
+
+    if let Some(rel) = x64.or(shim).or(ia32) {
+        info.present = true;
+        let tmp = crate::win32::portable_data_dir().join(format!("tmp_sig_{}.efi", std::process::id()));
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        if arch.extract_file_to_path(&rel, &tmp, &cancel, |_| {}).is_ok() {
+            let (valid, signer, ca_hint) = check_authenticode_file(&tmp);
+            info.signed_valid = valid;
+            info.signer = signer;
+            info.ca_hint = ca_hint;
+        }
+        let _ = fs::remove_file(&tmp);
+    }
+    info
+}
+
 pub fn inspect_efi_signature(root_dir: &Path) -> EfiSigInfo {
     let mut info = EfiSigInfo::default();
     let Some(boot_dir) = locate_efi_boot_dir(root_dir) else {

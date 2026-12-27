@@ -1,8 +1,7 @@
-// iso_inspector.rs — Pure-Rust ISO 9660 / El Torito / Hybrid MBR / GPT / Apple DMG / UDF Windows 10/11 Inspector
-use crate::hardware::{dismount_iso, mount_iso};
-use crate::icons::extract_official_icon_from_folder;
+// iso_inspector.rs — Zero-mount pure-Rust ISO 9660 / El Torito / Hybrid MBR / GPT / Apple DMG / UDF Inspector
+use crate::icons::{extract_official_icon_from_archive, extract_official_icon_from_folder};
 use crate::models::ImageInfo;
-use crate::win32::get_volume_label;
+use crate::udf_reader::IsoArchive;
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
@@ -88,22 +87,25 @@ pub fn inspect_image_file(path: &str, extract_icon: bool) -> Result<ImageInfo, S
         }
         drop(f);
 
-        // UDF 1.02 Windows 10/11 ISOs (like official Windows 11 & tiny11) have a stub ISO9660 bridge!
-        if files.len() < 3 && (ext == "iso" || info.is_iso9660) && !info.is_dmg {
-            if let Some(root) = mount_iso(path) {
-                let u_lbl = get_volume_label(&root);
-                if !u_lbl.is_empty() { info.volume_id = u_lbl; }
+        // Zero-mount pure-Rust UDF 1.02 / Joliet / ISO 9660 direct archive reader (NEVER mounts a virtual DVD drive!)
+        if (ext == "iso" || info.is_iso9660) && !info.is_dmg {
+            if let Ok(mut arch) = IsoArchive::open(path) {
+                if !arch.volume_id.is_empty() { info.volume_id = arch.volume_id.clone(); }
                 files.clear();
                 sizes.clear();
-                walk_real_folder(Path::new(&root), Path::new(&root), 0, &mut files, &mut sizes, &mut info.detected_bios_boot, &mut info.detected_uefi_boot);
-                if extract_icon {
-                    info.embedded_icon = extract_official_icon_from_folder(Path::new(&root));
+                for e in &arch.entries {
+                    if !e.is_dir {
+                        files.push(e.path_lower.clone());
+                        sizes.insert(e.path_lower.clone(), e.size);
+                    }
                 }
-                info.efi_sig = crate::boot_compat::inspect_efi_signature(Path::new(&root));
+                if extract_icon {
+                    info.embedded_icon = extract_official_icon_from_archive(&mut arch);
+                }
+                info.efi_sig = crate::boot_compat::inspect_efi_signature_from_archive(&mut arch);
                 if info.efi_sig.has_x64 || info.efi_sig.has_shim || info.efi_sig.has_ia32 {
                     info.boot_uefi = true;
                 }
-                dismount_iso(path);
             }
         }
 
